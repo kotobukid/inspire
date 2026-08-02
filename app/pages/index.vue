@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import { useInspiration } from '../composables/useInspiration'
+import { usePngExport } from '../composables/usePngExport'
 
 const { result, generate } = useInspiration()
+const { exportToPng } = usePngExport()
+const cardRef = ref<{ $el: HTMLElement } | null>(null)
+const cardWrapperRef = ref<HTMLElement | null>(null)
 
 onMounted(() => generate())
 
-function savePng() {
-  console.log('PNG export: not yet implemented', result.value)
+async function savePng() {
+  if (!cardWrapperRef.value) return
+  await exportToPng(cardWrapperRef.value, 'inspire.png')
 }
 
 function hexToHsl(hex: string): [number, number, number] {
@@ -63,8 +68,10 @@ const bgGradient = computed(() => {
       </button>
     </div>
 
+    <div ref="cardWrapperRef" class="p-8 rounded-2xl" :style="bgGradient">
     <InspirationCard
       v-if="result"
+      ref="cardRef"
       :result="result"
       @regenerate-colors="generate({ keepKeywords: true, keepMusic: true, keepChord: true, keepConstraint: true })"
       @regenerate-keywords="generate({ keepColors: true, keepMusic: true, keepChord: true, keepConstraint: true })"
@@ -72,5 +79,6 @@ const bgGradient = computed(() => {
       @regenerate-chord="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepConstraint: true })"
       @regenerate-constraint="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepChord: true })"
     />
+    </div>
   </div>
 </template>
