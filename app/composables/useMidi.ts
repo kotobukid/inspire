@@ -10,16 +10,16 @@ const SCALE_INTERVALS: Record<string, number[]> = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
 }
 
-// chord name (e.g. "Am", "F", "Cdim") → MIDI root note number (octave 3)
-function chordNameToMidi(name: string): number | null {
-  // parse root: handle ♭ and #
+// MIDIノート番号 → 周波数 (A4=69=440Hz)
+function midiToFreq(note: number): number {
+  return 440 * Math.pow(2, (note - 69) / 12)
+}
+
+function chordNameToMidiRoot(name: string): number | null {
   let root = name.slice(0, 2)
-  let rest = name.slice(2)
   if (!['C#', 'D#', 'F#', 'G#', 'A#', 'C♭', 'D♭', 'E♭', 'F♭', 'G♭', 'A♭', 'B♭'].includes(root)) {
     root = name[0]
-    rest = name.slice(1)
   }
-  // normalize ♭ to #
   const flatMap: Record<string, string> = { 'C♭': 'B', 'D♭': 'C#', 'E♭': 'D#', 'F♭': 'E', 'G♭': 'F#', 'A♭': 'G#', 'B♭': 'A#' }
   const normalized = flatMap[root] ?? root
   const idx = CHROMATIC.indexOf(normalized)
@@ -28,73 +28,72 @@ function chordNameToMidi(name: string): number | null {
 }
 
 function chordToMidiNotes(name: string): number[] {
-  const root = chordNameToMidi(name)
+  const root = chordNameToMidiRoot(name)
   if (root === null) return []
-  const isMinor = name.includes('m') && !name.includes('maj')
   const isDim = name.includes('dim')
+  const isMinor = !isDim && name.includes('m') && !name.includes('maj')
   if (isDim) return [root, root + 3, root + 6]
   if (isMinor) return [root, root + 3, root + 7]
   return [root, root + 4, root + 7]
 }
 
-async function getMidiOutput(): Promise<MIDIOutput | null> {
-  if (!navigator.requestMIDIAccess) return null
-  try {
-    const access = await navigator.requestMIDIAccess()
-    const outputs = Array.from(access.outputs.values())
-    return outputs[0] ?? null
-  } catch {
-    return null
-  }
+let audioCtx: AudioContext | null = null
+
+function getAudioContext(): AudioContext {
+  if (!audioCtx) audioCtx = new AudioContext()
+  return audioCtx
 }
 
-function sendNoteOn(output: MIDIOutput, note: number, velocity = 80, channel = 0) {
-  output.send([0x90 | channel, note, velocity])
-}
-
-function sendNoteOff(output: MIDIOutput, note: number, channel = 0) {
-  output.send([0x80 | channel, note, 0])
+function playTone(ctx: AudioContext, freq: number, startTime: number, duration: number, gain = 0.18) {
+  const osc = ctx.createOscillator()
+  const env = ctx.createGain()
+  osc.type = 'sawtooth'
+  osc.frequency.value = freq
+  env.gain.setValueAtTime(0, startTime)
+  env.gain.linearRampToValueAtTime(gain, startTime + 0.01)
+  env.gain.exponentialRampToValueAtTime(0.001, startTime + duration * 0.95)
+  osc.connect(env)
+  env.connect(ctx.destination)
+  osc.start(startTime)
+  osc.stop(startTime + duration)
 }
 
 export function useMidi() {
   async function playChordProgression(resolvedChords: string[], bpm: number) {
-    const output = await getMidiOutput()
-    if (!output) {
-      console.warn('No MIDI output found')
-      return
-    }
-    const beatMs = (60 / bpm) * 1000
-    const chordDuration = beatMs * 2 // 2 beats per chord
+    const ctx = getAudioContext()
+    if (ctx.state === 'suspended') await ctx.resume()
+    const beatSec = 60 / bpm
+    const chordDuration = beatSec * 2
 
-    for (let i = 0; i < resolvedChords.length; i++) {
-      const notes = chordToMidiNotes(resolvedChords[i])
-      await new Promise<void>(resolve => setTimeout(resolve, i === 0 ? 0 : chordDuration))
-      notes.forEach(n => sendNoteOn(output, n))
-      setTimeout(() => notes.forEach(n => sendNoteOff(output, n)), chordDuration * 0.9)
-    }
+    resolvedChords.forEach((chordName, i) => {
+      const notes = chordToMidiNotes(chordName)
+      const startTime = ctx.currentTime + i * chordDuration
+      notes.forEach(n => playTone(ctx, midiToFreq(n), startTime, chordDuration * 0.9))
+    })
+
+    // 全コード終了まで待つ
+    const totalMs = resolvedChords.length * chordDuration * 1000
+    await new Promise<void>(resolve => setTimeout(resolve, totalMs))
   }
 
   async function playScaleArpeggio(key: string, scale: string, bpm: number) {
-    const output = await getMidiOutput()
-    if (!output) {
-      console.warn('No MIDI output found')
-      return
-    }
+    const ctx = getAudioContext()
+    if (ctx.state === 'suspended') await ctx.resume()
     const intervals = SCALE_INTERVALS[scale] ?? SCALE_INTERVALS.minor
     const rootIdx = CHROMATIC.indexOf(key)
     if (rootIdx === -1) return
 
-    const notes = intervals.map(i => 48 + rootIdx + i)
-    notes.push(48 + rootIdx + 12) // octave top
+    const notes = [...intervals.map(i => 48 + rootIdx + i), 48 + rootIdx + 12]
+    const beatSec = 60 / bpm
+    const noteDuration = beatSec * 0.5
 
-    const beatMs = (60 / bpm) * 1000
-    const noteDuration = beatMs * 0.5
+    notes.forEach((n, i) => {
+      const startTime = ctx.currentTime + i * noteDuration
+      playTone(ctx, midiToFreq(n), startTime, noteDuration * 0.8, 0.22)
+    })
 
-    for (let i = 0; i < notes.length; i++) {
-      await new Promise<void>(resolve => setTimeout(resolve, i === 0 ? 0 : noteDuration))
-      sendNoteOn(output, notes[i])
-      setTimeout(() => sendNoteOff(output, notes[i]), noteDuration * 0.8)
-    }
+    const totalMs = notes.length * noteDuration * 1000
+    await new Promise<void>(resolve => setTimeout(resolve, totalMs))
   }
 
   return { playChordProgression, playScaleArpeggio }
