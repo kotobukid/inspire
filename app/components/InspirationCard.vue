@@ -15,7 +15,7 @@ const memo = ref('')
 </script>
 
 <template>
-  <div class="w-full max-w-[480px] mx-auto bg-[#111] border border-white/10 rounded-xl p-6 flex flex-col gap-5 font-mono">
+  <div class="w-full max-w-[480px] mx-auto bg-[#111] border border-white/10 rounded-xl p-1 flex flex-col gap-1 font-mono">
 
     <!-- Colors -->
     <section class="flex flex-col gap-2 pb-4 border-b border-white/10">

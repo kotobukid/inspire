@@ -68,7 +68,7 @@ const bgGradient = computed(() => {
       </button>
     </div>
 
-    <div ref="cardWrapperRef" class="p-8 rounded-2xl" :style="bgGradient">
+    <div ref="cardWrapperRef" class="p-1 rounded-2xl w-fit mx-auto">
     <InspirationCard
       v-if="result"
       ref="cardRef"

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="m-0 p-0">
     <NuxtRouteAnnouncer />
     <NuxtPage />
   </div>
@@ -8,6 +8,9 @@
 <script setup lang="ts">
 useHead({
   title: 'Inspire',
+  style: [
+    { children: 'body { margin: 0; padding: 0; }' },
+  ],
   link: [
     { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icons/icon-192.png' },
     { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/icons/icon-512.png' },
