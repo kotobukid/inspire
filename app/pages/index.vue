@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, computed, ref } from 'vue'
-import { useInspiration } from '../composables/useInspiration'
-import { usePngExport } from '../composables/usePngExport'
+import {onMounted, computed, ref} from 'vue'
+import {useInspiration} from '../composables/useInspiration'
+import {usePngExport} from '../composables/usePngExport'
 
-const { result, generate } = useInspiration()
-const { exportToPng } = usePngExport()
+const {result, generate} = useInspiration()
+const {exportToPng} = usePngExport()
 const cardRef = ref<{ $el: HTMLElement } | null>(null)
 const cardWrapperRef = ref<HTMLElement | null>(null)
 
@@ -24,7 +24,7 @@ function hexToHsl(hex: string): [number, number, number] {
   if (max === min) return [0, 0, l]
   const d = max - min
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-  let h = 0
+  let h: number
   if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6
   else if (max === g) h = ((b - r) / d + 2) / 6
   else h = ((r - g) / d + 4) / 6
@@ -50,35 +50,48 @@ const bgGradient = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-screen text-white flex flex-col items-center py-10 px-4 gap-6" :style="bgGradient">
+  <div class="min-h-screen text-white flex flex-col items-center py-6 px-1 sm:py-10 sm:px-4 gap-6" :style="bgGradient">
     <h1 class="font-mono text-2xl tracking-[0.3em] text-white/80 uppercase">Inspire</h1>
 
     <div class="flex gap-3">
       <button
-        class="font-mono text-sm px-4 py-2 bg-transparent border border-white/20 rounded hover:border-white/50 hover:text-white text-white/70 transition-colors cursor-pointer"
-        @click="generate()"
+          class="font-mono text-sm px-4 py-2 bg-transparent border border-white/20 rounded hover:border-white/50 hover:text-white text-white/70 transition-colors cursor-pointer"
+          @click="generate()"
       >
         🎲 生成
       </button>
       <button
-        class="font-mono text-sm px-4 py-2 bg-transparent border border-white/20 rounded hover:border-white/50 hover:text-white text-white/70 transition-colors cursor-pointer"
-        @click="savePng"
+          class="font-mono text-sm px-4 py-2 bg-transparent border border-white/20 rounded hover:border-white/50 hover:text-white text-white/70 transition-colors cursor-pointer"
+          @click="savePng"
       >
         📷 PNG保存
       </button>
     </div>
 
-    <div ref="cardWrapperRef" class="p-1 rounded-2xl w-fit mx-auto">
-    <InspirationCard
-      v-if="result"
-      ref="cardRef"
-      :result="result"
-      @regenerate-colors="generate({ keepKeywords: true, keepMusic: true, keepChord: true, keepConstraint: true })"
-      @regenerate-keywords="generate({ keepColors: true, keepMusic: true, keepChord: true, keepConstraint: true })"
-      @regenerate-music="generate({ keepColors: true, keepKeywords: true, keepChord: true, keepConstraint: true })"
-      @regenerate-chord="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepConstraint: true })"
-      @regenerate-constraint="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepChord: true })"
-    />
+    <div ref="cardWrapperRef" class="card-frame rounded-2xl mx-auto" :style="bgGradient">
+      <InspirationCard
+          v-if="result"
+          ref="cardRef"
+          :result="result"
+          @regenerate-colors="generate({ keepKeywords: true, keepMusic: true, keepChord: true, keepConstraint: true })"
+          @regenerate-keywords="generate({ keepColors: true, keepMusic: true, keepChord: true, keepConstraint: true })"
+          @regenerate-music="generate({ keepColors: true, keepKeywords: true, keepChord: true, keepConstraint: true })"
+          @regenerate-chord="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepConstraint: true })"
+          @regenerate-constraint="generate({ keepColors: true, keepKeywords: true, keepMusic: true, keepChord: true })"
+      />
     </div>
   </div>
 </template>
+
+<style scoped>
+.card-frame {
+  box-sizing: border-box;
+  width: min(100%, 488px);
+  padding: 4px;
+}
+
+.card-frame[data-png-export] {
+  width: 488px;
+  max-width: none;
+}
+</style>
