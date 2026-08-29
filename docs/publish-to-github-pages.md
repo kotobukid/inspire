@@ -11,51 +11,18 @@
 
 ## デプロイ手順
 
-### 1. masterブランチで開発・ビルド
+`master` ブランチのクリーンな作業ツリーで、次のコマンドを実行します。
 
 ```bash
-git checkout master
-
-# 開発・変更を加える
-# ...
-
-# Nuxt アプリをビルド（静的ファイルを生成）
-npm run generate
+npm run publish:pages
 ```
 
-ビルド成果物は `.output/public/` ディレクトリに出力されます。
+スクリプトは静的ファイルを `.output/public/` に生成し、リモートの `pub` ブランチを元にした一時 worktree へ公開物だけを配置します。既存の `CNAME` を維持してコミット・プッシュし、一時 worktree を削除します。メインの作業ツリーではブランチを切り替えないため、完了後も `master` のままです。途中でエラーが発生した場合は、その時点で停止して公開ブランチを更新しません。
 
-### 2. pubブランチにビルド成果物をコピー
-
-```bash
-git checkout pub
-
-# .output/public の内容をpubブランチのルートにコピー
-cp -r .output/public/. .
-
-# ステージング・コミット
-git add -A
-git commit -m "deploy"
-```
-
-### 3. GitHub へプッシュ
-
-SSH キーが設定されている場合:
+通常は SSH の `origin` へプッシュします。HTTPS の `github` を使用する場合は、次のようにリモートを指定できます。
 
 ```bash
-git push origin pub
-```
-
-SSH キーが未設定で GitHub CLI 認証済みの場合:
-
-```bash
-git -c credential.helper='!gh auth git-credential' push github pub
-```
-
-### 4. masterブランチに戻る
-
-```bash
-git checkout master
+DEPLOY_REMOTE=github npm run publish:pages
 ```
 
 ## GitHub Pages の設定
